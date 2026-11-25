@@ -84,7 +84,7 @@
     "defaultMode": "acceptEdits",
     "blockReadsOutsideWorkingDirectories": false
   },
-  "model": "opus",
+  "model": "fable",
   "hooks": {
     "UserPromptSubmit": [
       {
