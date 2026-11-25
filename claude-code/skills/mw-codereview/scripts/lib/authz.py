@@ -513,7 +513,9 @@ def check_rls(ctx, tables: dict, tenant_tables: dict[str, str]):
 def check_constraints(ctx, tables: dict, tenant_tables: dict[str, str]):
     nullable, unique = [], []
     for name, col in sorted(tenant_tables.items()):
-        t = tables[name]
+        t = tables.get(name)
+        if t is None:
+            continue
         if col not in t['notnull'] and col not in t['pk']:
             nullable.append(name)
         fk_cols = {c for cols, *_ in t['fks'] for c in cols}
