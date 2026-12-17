@@ -152,19 +152,28 @@ rand_num() {
   echo ""
 }
 
-# generate random password with given length (up to 32)
+# generate random password with given length (8 to 32) including special characters
 rand_pass() {
-  if [ -z "${1}" ]; then
-    echo "error: set number of digits - e.g. rand_pass 12"
-    return 1
-  fi
-  if (( ${1} > 32 )); then
-    echo "error: only up to 32 digits"
+  if [[ ! ${1} =~ ^[1-9][0-9]?$ ]] || (( ${1} < 8 || ${1} > 32 )); then
+    echo "error: set length between 8 and 32 - e.g. rand_pass 12"
     return 1
   fi
 
-  head -c 500 /dev/urandom | LC_ALL=C tr -dc 'a-zA-Z0-9' | tr -d 'oOiI0' | head -c "${1}"
-  echo ""
+  local length=${1}
+  local specials=$(( 1 + 2 * ((length - 1) / 8) ))
+  local pass="" pos special
+
+  until [[ ${pass} == *[[:upper:]]*[[:upper:]]* && ${pass} == *[[:lower:]]*[[:lower:]]* && ${pass} == *[[:digit:]]*[[:digit:]]* ]]; do
+    pass=$(head -c 500 /dev/urandom | LC_ALL=C tr -dc 'a-hjkmnp-zA-HJ-NP-Z1-9' | head -c "$(( length - specials ))")
+  done
+
+  while (( ${#pass} < length )); do
+    pos=$(( $(od -An -N2 -tu2 /dev/urandom) % (${#pass} - 1) + 1 ))
+    special=$(head -c 500 /dev/urandom | LC_ALL=C tr -dc '!()' | head -c 1)
+    pass="${pass:0:${pos}}${special}${pass:${pos}}"
+  done
+
+  echo "${pass}"
 }
 
 # set a terminal timer (terminal-notifier has to be installed)
@@ -212,11 +221,12 @@ keep() {
     move(p.x + 1, p.y); move(p.x, p.y);'
 
   # own process with "keep-loop N" in its command line, so keep stop can find it without killing the interactive shell
+  # shellcheck disable=SC2016
   local loop='while (( SECONDS < $1 * 60 )) ; do osascript -l JavaScript -e "${KEEP_JIGGLE}" >/dev/null ; sleep 60 ; done'
-  local end_time; end_time=$(date -v+${minutes}M +%H:%M)
+  local end_time; end_time=$(date -v+"${minutes}"M +%H:%M)
 
   if ${background} ; then
-    nohup zsh -c "${loop}" keep-loop "${minutes}" >/dev/null 2>&1 </dev/null &!
+    (nohup zsh -c "${loop}" keep-loop "${minutes}" >/dev/null 2>&1 </dev/null &)
     echo "active in background until ${end_time} - stop with keep stop"
   else
     echo "active until ${end_time} - stop with ctrl+c or keep stop"
